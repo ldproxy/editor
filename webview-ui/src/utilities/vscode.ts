@@ -45,8 +45,11 @@ class VSCodeAPIWrapper {
     }
   }
 
-  public listen(handler: (data: any) => void) {
-    window.addEventListener("message", (event) => {
+  /**
+   * Calls the handler for every message from the extension; returns a function that stops listening.
+   */
+  public listen(handler: (data: any) => void): () => void {
+    const listener = (event: MessageEvent) => {
       const message = event.data;
 
       if (DEV) {
@@ -54,7 +57,11 @@ class VSCodeAPIWrapper {
       }
 
       handler(message);
-    });
+    };
+
+    window.addEventListener("message", listener);
+
+    return () => window.removeEventListener("message", listener);
   }
 
   /**

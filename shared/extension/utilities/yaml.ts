@@ -24,8 +24,8 @@ export function parseYaml(document: string) {
     yamlObject.push(token);
   }
 
-  allYamlKeys = [];
-  allYamlKeys = getAllYamlPaths(document, yamlObject[0].value.items, "");
+  const documentToken = yamlObject.find((token) => token.type === "document");
+  allYamlKeys = getAllYamlPaths(document, documentToken?.value?.items, "");
   if (DEVYAMLKEYS) {
     console.log("yamlKeysIndex", allYamlKeys);
   }
@@ -483,6 +483,25 @@ export function extractIndexFromPath(path: string): number | null {
   }
 
   return null;
+}
+
+/**
+ * Returns the zero-based line of a path like `api[1].buildingBlock`, or null if it is not found.
+ * Only the last array index is matched, as stored in `arrayIndex`.
+ */
+export function findLineOfYamlPath(allYamlKeys: AllYamlKeys, path: string): number | null {
+  const indexMatches = [...path.matchAll(/\[(\d+)\]/g)];
+  const lastIndexMatch = indexMatches[indexMatches.length - 1];
+  const pathWithoutIndex = path.replace(/\[\d+\]/g, "");
+
+  const foundItem = lastIndexMatch
+    ? allYamlKeys.find(
+        (item) =>
+          item.path === pathWithoutIndex && item.arrayIndex === parseInt(lastIndexMatch[1], 10)
+      )
+    : allYamlKeys.find((item) => item.path === path);
+
+  return foundItem ? foundItem.lineOfPath - 1 : null;
 }
 
 export function hashDoc(document?: vscode.TextDocument): string {

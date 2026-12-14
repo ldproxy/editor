@@ -74,7 +74,16 @@ export function extractDocRefs(
     return allSpecifiedDefs[docUri].specifiedDefs;
   }
 
-  const config = yaml.load(documentGetText);
+  let config: unknown;
+  try {
+    config = yaml.load(documentGetText);
+  } catch (e) {
+    // Half-typed YAML is normal while editing; keep serving the last good result.
+    if (docUri && allSpecifiedDefs[docUri]) {
+      return allSpecifiedDefs[docUri].specifiedDefs;
+    }
+    return [{ ref: TOP_LEVEL_REF, finalPath: "" }];
+  }
   if (!config) {
     return [];
   }
@@ -85,7 +94,7 @@ export function extractDocRefs(
 
   for (const { condition, ref } of conditions) {
     if (condition) {
-      const resultObject = matchesCondition(config, condition);
+      const resultObject = matchesCondition(config as LooseDefinition, condition);
       if (DEV) {
         console.log("returnObjects", resultObject);
       }
@@ -142,8 +151,9 @@ export function matchesCondition(
           } else {
             for (const currentKey in obj) {
               const newPath = path ? `${path}.${currentKey}` : `${currentKey}`;
-              if (currentKey === targetKey) {
-                if (obj[currentKey].toLowerCase() === lowerCasedConditionValue) {
+              const value = obj[currentKey];
+              if (currentKey === targetKey && typeof value === "string") {
+                if (value.toLowerCase() === lowerCasedConditionValue) {
                   matchingPaths.push(newPath);
                 }
               }

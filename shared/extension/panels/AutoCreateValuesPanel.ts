@@ -18,12 +18,6 @@ import { listApisInDirectory } from "../utilities/apis";
 import { DEV } from "../utilities/constants";
 import { type Transport } from "..";
 
-const workspaceFolders = vscode.workspace.workspaceFolders;
-if (!workspaceFolders) {
-  throw new Error("No workspace folder...");
-}
-
-const workspaceUri = getWorkspaceUri();
 let xtracfg: Xtracfg;
 
 export const registerShowAutoCreateValues: Registration = (
@@ -31,6 +25,11 @@ export const registerShowAutoCreateValues: Registration = (
   { transport, additionalTransportOptions }: Transport
 ): Disposable[] => {
   xtracfg = connect(transport, { specific: additionalTransportOptions, debug: DEV });
+  // One listener for the lifetime of the extension; the transport offers no way to remove one.
+  xtracfg.listen(
+    (response) => AutoCreateValuesPanel.currentPanel?.postMessage({ command: "xtracfg", response }),
+    (error) => AutoCreateValuesPanel.currentPanel?.postMessage({ command: "xtracfg", error })
+  );
 
   return [
     commands.registerCommand("ldproxy-editor.showAutoCreateValues", () => {
@@ -74,21 +73,10 @@ export class AutoCreateValuesPanel {
 
     // Set an event listener to listen for messages passed from the webview context
     this._setWebviewMessageListener(this._panel.webview);
+  }
 
-    xtracfg.listen(
-      async (response) => {
-        await this._panel.webview.postMessage({
-          command: "xtracfg",
-          response,
-        });
-      },
-      async (error) => {
-        await this._panel.webview.postMessage({
-          command: "xtracfg",
-          error,
-        });
-      }
-    );
+  public postMessage(message: unknown) {
+    return this._panel.webview.postMessage(message);
   }
 
   /**
@@ -130,8 +118,6 @@ export class AutoCreateValuesPanel {
    */
   public dispose() {
     AutoCreateValuesPanel.currentPanel = undefined;
-
-    xtracfg.disconnect();
 
     // Dispose of the current webview panel
     this._panel.dispose();
@@ -234,6 +220,7 @@ export class AutoCreateValuesPanel {
             this.reload();
             break;
           case "success":
+            const workspaceUri = getWorkspaceUri();
             if (workspaceUri) {
               const fileUri = workspaceUri.with({ path: text });
               await vscode.commands.executeCommand("vscode.open", fileUri, { preview: false });

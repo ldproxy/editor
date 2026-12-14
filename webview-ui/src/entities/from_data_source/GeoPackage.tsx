@@ -165,10 +165,9 @@ function GeoPackage({ submitData, inProgress, error, existingGeopackages }: GeoP
     }
   };
 
-  // Is called only in case of uploaded GeoPackage
-  window.addEventListener("message", (event) => {
-    const message = event.data;
-
+  // Re-assigned on every render so the listener below always sees the current state.
+  const handleUploadMessageRef = useRef<(message: any) => void>();
+  handleUploadMessageRef.current = (message: any) => {
     switch (message.command) {
       case "uploadedGpkg":
         const uploadedGpkg = message.uploadedGpkg;
@@ -189,7 +188,12 @@ function GeoPackage({ submitData, inProgress, error, existingGeopackages }: GeoP
         }
         break;
     }
-  });
+  };
+
+  useEffect(
+    () => vscode.listen((message) => handleUploadMessageRef.current?.(message)),
+    []
+  );
 
   const handleUploaded = () => {
     if (

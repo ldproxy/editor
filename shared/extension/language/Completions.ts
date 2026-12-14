@@ -36,8 +36,11 @@ export const updateCompletions: DocUpdate = async function (
   docHash,
   newAllYamlKeys
 ) {
-  allYamlKeys = newAllYamlKeys;
   const schema = await getSchema();
+  if (document !== vscode.window.activeTextEditor?.document) {
+    return;
+  }
+  allYamlKeys = newAllYamlKeys;
   const text = document.getText();
   if (text) {
     if (text && schema) {
@@ -327,7 +330,7 @@ const additionalReferencesFromSpecifiedDefs: vscode.CompletionItemProvider<vscod
                 }
                 // Next 33 lines only for case addRef in ARRAY
                 // Why is that necessary (potentially hypothetical example): the key "transformations" in buildingBlock: GLTF has another addRef as the property "transfomations" in "CollectionsConfiguration" (buildingBlock: COLLECTIONS). Hence it is important to know, in which ref the key "transformations" is in.
-                if (foundObj && foundObj.arrayIndex && foundObj.path) {
+                if (foundObj && foundObj.arrayIndex !== undefined && foundObj.path) {
                   arrayIndex = foundObj.arrayIndex;
                   objPath = foundObj.path;
                   const partsInObjPath = objPath.split(".").slice(0, -1);

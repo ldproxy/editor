@@ -31,8 +31,11 @@ export const updateValueCompletions: DocUpdate = async function (
   docHash,
   newAllYamlKeys
 ) {
-  allYamlKeys = newAllYamlKeys;
   const schema = await getSchema();
+  if (document !== vscode.window.activeTextEditor?.document) {
+    return;
+  }
+  allYamlKeys = newAllYamlKeys;
   const text = document.getText();
   if (text && schema) {
     specifiedDefs = extractDocRefs(text, schema, docUri, docHash);
@@ -130,10 +133,6 @@ const provider = (): vscode.CompletionItemProvider<vscode.CompletionItem> => ({
                     }
                     const completion = new vscode.CompletionItem(myEnum);
                     completion.kind = vscode.CompletionItemKind.Method;
-                    completion.command = {
-                      command: "editor.action.ldproxy: Create Configuration",
-                      title: "Re-trigger completions...",
-                    };
                     const existing = valueCompletions.find(
                       (existingComp) => existingComp.label === myEnum
                     );
@@ -174,10 +173,6 @@ const provider = (): vscode.CompletionItemProvider<vscode.CompletionItem> => ({
                     }
                     const completion = new vscode.CompletionItem(myEnum);
                     completion.kind = vscode.CompletionItemKind.Method;
-                    completion.command = {
-                      command: "editor.action.ldproxy: Create Configuration",
-                      title: "Re-trigger completions...",
-                    };
                     const existing = valueCompletions.find(
                       (existingComp) => existingComp.label === myEnum
                     );
@@ -210,10 +205,6 @@ const provider = (): vscode.CompletionItemProvider<vscode.CompletionItem> => ({
                       }
                       const completion = new vscode.CompletionItem(myEnum);
                       completion.kind = vscode.CompletionItemKind.Method;
-                      completion.command = {
-                        command: "editor.action.ldproxy: Create Configuration",
-                        title: "Re-trigger completions...",
-                      };
                       const existing = valueCompletions.find(
                         (existingComp) => existingComp.label === myEnum
                       );
@@ -240,10 +231,6 @@ const provider = (): vscode.CompletionItemProvider<vscode.CompletionItem> => ({
                     ) {
                       const completion = new vscode.CompletionItem(myEnum);
                       completion.kind = vscode.CompletionItemKind.Method;
-                      completion.command = {
-                        command: "editor.action.ldproxy: Create Configuration",
-                        title: "Re-trigger completions...",
-                      };
                       const existing = valueCompletions.find(
                         (existingComp) => existingComp.label === myEnum
                       );

@@ -17,7 +17,7 @@ import {
 import { xtracfg } from "../utilities/xtracfgValues";
 import type { Response, Error } from "../utilities/xtracfgValues";
 import { VSCodeProgressRing } from "@vscode/webview-ui-toolkit/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { vscode } from "../utilities/vscode";
 import Final from "./Final";
 import CollectionTables, { TableData } from "./CollectionTables";
@@ -145,9 +145,12 @@ function App({
     setCurrentViewCreateCfg("main");
   };
 
-  useEffect(() => {
-    vscode.listen(handleVscode);
+  // Re-assigned on every render so the listener below always sees the current state.
+  const handleVscodeRef = useRef<(message: any) => void>();
 
+  useEffect(() => vscode.listen((message) => handleVscodeRef.current?.(message)), []);
+
+  useEffect(() => {
     vscode.postMessage({
       command: "onLoad",
       text: "onLoad",
@@ -162,9 +165,7 @@ function App({
     setApiName(apiName);
   };
 
-  window.addEventListener("message", (event) => {
-    const message = event.data;
-
+  const handleVscode = (message: any) => {
     switch (message.command) {
       case "setApis":
         const filteredApis = message.existingApis.filter((api: string) => /^[a-zA-Z0-9]/.test(api));
@@ -174,11 +175,6 @@ function App({
           console.log("existing Apis:", message.existingApis);
         }
         break;
-    }
-  });
-
-  const handleVscode = (message: any) => {
-    switch (message.command) {
       case "setWorkspace":
         const workspaceRoot = message.workspaceRoot;
 
@@ -220,6 +216,7 @@ function App({
     }
     setLoading(false);
   };
+  handleVscodeRef.current = handleVscode;
 
   // step 1: analyze
   const submitData = (data: valueData) => {

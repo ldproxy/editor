@@ -14,7 +14,6 @@ import { parseYaml, hashText } from "./utilities/yaml";
 import { Registration, register, DocEvent } from "./utilities/registration";
 import { registeTreeViews } from "./trees";
 import { TransportCreator } from "@xtracfg/core";
-import { languages } from "vscode";
 
 export type Transport = {
   transport: TransportCreator;
@@ -92,20 +91,26 @@ const registerDocHandlers: Registration = () => {
 };
 
 export const onDocUpdate = function (event: DocEvent, document?: TextDocument) {
-  if (document) {
-    const text = document.getText();
-    const uri = document.uri.toString();
-    const hash = hashText(text);
-
-    languages.setTextDocumentLanguage(document, "ldproxy-configuration");
-
-    if (hash && hash !== "") {
-      const allYamlKeys = parseYaml(text);
-
-      updateHover(event, document, uri, hash, allYamlKeys);
-      updateCompletions(event, document, uri, hash, allYamlKeys);
-      updateValueCompletions(event, document, uri, hash, allYamlKeys);
-      updateDiagnostics(event, document, uri, hash, allYamlKeys);
-    }
+  if (!document || document.languageId !== "yaml") {
+    return;
   }
+
+  const text = document.getText();
+  const uri = document.uri.toString();
+  const hash = hashText(text);
+
+  if (!hash) {
+    return;
+  }
+
+  const allYamlKeys = parseYaml(text);
+  const logFailure = (error: unknown) => console.error("Document update failed", uri, error);
+
+  // Hover and completions keep state for the active editor only, so a background save must not replace it.
+  if (document === window.activeTextEditor?.document) {
+    updateHover(event, document, uri, hash, allYamlKeys).catch(logFailure);
+    updateCompletions(event, document, uri, hash, allYamlKeys).catch(logFailure);
+    updateValueCompletions(event, document, uri, hash, allYamlKeys).catch(logFailure);
+  }
+  updateDiagnostics(event, document, uri, hash, allYamlKeys).catch(logFailure);
 };

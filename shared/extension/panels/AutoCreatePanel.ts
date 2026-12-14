@@ -20,19 +20,6 @@ import { Registration } from "../utilities/registration";
 import { DEV } from "../utilities/constants";
 import { type Transport } from "..";
 
-const workspaceFolders = vscode.workspace.workspaceFolders;
-if (!workspaceFolders) {
-  throw new Error("No workspace folder...");
-}
-const watcherOnDidDelete = vscode.workspace.createFileSystemWatcher(
-  new vscode.RelativePattern(workspaceFolders[0], "resources/features/**")
-);
-
-const watcherOnDidCreate = vscode.workspace.createFileSystemWatcher(
-  new vscode.RelativePattern(workspaceFolders[0], "resources/features/**")
-);
-
-const workspaceUri = getWorkspaceUri();
 let xtracfg: Xtracfg;
 
 export const registerShowAutoCreate: Registration = (
@@ -40,6 +27,11 @@ export const registerShowAutoCreate: Registration = (
   { transport, additionalTransportOptions }: Transport
 ): Disposable[] => {
   xtracfg = connect(transport, { specific: additionalTransportOptions, debug: DEV });
+  // One listener for the lifetime of the extension; the transport offers no way to remove one.
+  xtracfg.listen(
+    (response) => AutoCreatePanel.currentPanel?.postMessage({ command: "xtracfg", response }),
+    (error) => AutoCreatePanel.currentPanel?.postMessage({ command: "xtracfg", error })
+  );
 
   return [
     commands.registerCommand("ldproxy-editor.showAutoCreate", () => {
@@ -84,39 +76,48 @@ export class AutoCreatePanel {
     // Set an event listener to listen for messages passed from the webview context
     this._setWebviewMessageListener(this._panel.webview);
 
-    watcherOnDidCreate.onDidCreate(async (e) => {
-      this._panel.webview.postMessage({
-        command: "setGeopackages",
-        existingGeopackages: await listGpkgFilesInDirectory(),
-      });
-    });
-    this._disposables.push(watcherOnDidCreate);
+    this._watchGeoPackages();
+  }
 
-    watcherOnDidDelete.onDidDelete(async (e) => {
-      this._panel.webview.postMessage({
-        command: "setGeopackages",
-        existingGeopackages: await listGpkgFilesInDirectory(),
-      });
-      this._panel.webview.postMessage({
-        command: "selectedGeoPackageDeleted",
-        deletedGpkg: e.fsPath,
-      });
-    });
-    this._disposables.push(watcherOnDidDelete);
+  public postMessage(message: unknown) {
+    return this._panel.webview.postMessage(message);
+  }
 
-    xtracfg.listen(
-      async (response) => {
-        await this._panel.webview.postMessage({
-          command: "xtracfg",
-          response,
+  private _watchGeoPackages() {
+    const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+    if (!workspaceFolder) {
+      return;
+    }
+
+    const watcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(workspaceFolder, "resources/features/**")
+    );
+    this._disposables.push(watcher);
+
+    watcher.onDidCreate(
+      async () => {
+        this._panel.webview.postMessage({
+          command: "setGeopackages",
+          existingGeopackages: await listGpkgFilesInDirectory(),
         });
       },
-      async (error) => {
-        await this._panel.webview.postMessage({
-          command: "xtracfg",
-          error,
+      null,
+      this._disposables
+    );
+
+    watcher.onDidDelete(
+      async (e) => {
+        this._panel.webview.postMessage({
+          command: "setGeopackages",
+          existingGeopackages: await listGpkgFilesInDirectory(),
         });
-      }
+        this._panel.webview.postMessage({
+          command: "selectedGeoPackageDeleted",
+          deletedGpkg: e.fsPath,
+        });
+      },
+      null,
+      this._disposables
     );
   }
 
@@ -159,8 +160,6 @@ export class AutoCreatePanel {
    */
   public dispose() {
     AutoCreatePanel.currentPanel = undefined;
-
-    xtracfg.disconnect();
 
     // Dispose of the current webview panel
     this._panel.dispose();
@@ -281,6 +280,7 @@ export class AutoCreatePanel {
             this.reload();
             break;
           case "success":
+            const workspaceUri = getWorkspaceUri();
             if (workspaceUri) {
               const fileUri = workspaceUri.with({ path: text });
               await vscode.commands.executeCommand("vscode.open", fileUri, { preview: false });

@@ -4,6 +4,7 @@ import { getRelativeFilePath, getWorkspacePath } from "../utilities/paths";
 import { DEV } from "../utilities/constants";
 import { DocEvent, DocUpdate, Registration } from "../utilities/registration";
 import { type Transport } from "..";
+import { findLineOfYamlPath } from "../utilities/yaml";
 
 let xtracfg: Xtracfg;
 
@@ -12,7 +13,6 @@ const diagnosticsResults: {
     result: Promise<string[]>;
     resolve: (result: string[]) => void;
     reject: (reason: string) => void;
-    pending: boolean;
   };
 } = {};
 
@@ -42,7 +42,7 @@ export const registerDiagnostics: Registration = (
             console.log("DIAGNOSTICS", results);
           }
           diagnosticsResults[response.details.path].resolve(results);
-          diagnosticsResults[response.details.path].pending = false;
+          delete diagnosticsResults[response.details.path];
         }
       }
     },
@@ -59,15 +59,16 @@ const requestDiagnostics = async (path: string): Promise<string[]> => {
     return Promise.resolve([]);
   }
 
-  if (diagnosticsResults[path] && diagnosticsResults[path].pending) {
-    return diagnosticsResults[path].result;
-  }
-
+  const previous = diagnosticsResults[path];
   const results: any = {};
   results.result = new Promise((resolve, reject) => {
     results.resolve = resolve;
     results.reject = reject;
   });
+  // Responses are matched by path only, so an outstanding request gets the newer answer.
+  if (previous) {
+    results.result.then(previous.resolve, previous.reject);
+  }
 
   diagnosticsResults[path] = results;
 
@@ -121,50 +122,16 @@ export const updateDiagnostics: DocUpdate = async function (
       infoWord = infoWord.slice(0, -1);
     }
 
-    const infoWordWithoutIndex = infoWord.replace(/\[\d+\]/g, "");
-    if (DEV) {
-      console.log("infoWord:", infoWord);
-      console.log("withoutIndex", infoWordWithoutIndex);
-    }
     try {
       const keys = infoWord.split(".");
       const lastKey: string = keys[keys.length - 1];
-      const matches = [...infoWord.matchAll(/\[(\d+)\]/g)];
-      const lastMatch = matches[matches.length - 1];
-      let index: number | null = null;
-      if (lastMatch && lastMatch[1]) {
-        index = parseInt(lastMatch[1], 10);
-      }
       let lastKeyIndex: number | undefined;
 
-      let lineOfPath: number | null = 0;
+      const lineOfPath = findLineOfYamlPath(newAllYamlKeys, infoWord);
       if (DEV) {
-        console.log("Keys", keys, lastKey, lastMatch);
-        console.log("indexUpdateDiagnostics", keys, ":", index, lastMatch);
+        console.log("lineOfPath", infoWord, lineOfPath);
       }
-      if (index !== null) {
-        const foundItem = newAllYamlKeys.find(
-          (item) => item.path === infoWordWithoutIndex && item.arrayIndex === index
-        );
-        if (DEV) {
-          console.log("foundItemIndex", foundItem);
-        }
-        if (foundItem) {
-          lineOfPath = foundItem.lineOfPath - 1;
-        }
-      } else {
-        const foundItem = newAllYamlKeys.find((item) => item.path === infoWord);
-        if (DEV) {
-          console.log("foundItem", foundItem);
-        }
-        if (foundItem) {
-          lineOfPath = foundItem.lineOfPath - 1;
-        }
-      }
-      if (DEV) {
-        console.log("lineOfPath", lineOfPath);
-      }
-      if (lineOfPath && lineOfPath !== 0) {
+      if (lineOfPath !== null) {
         const lineText = document.lineAt(lineOfPath).text;
         if (DEV) {
           console.log("lineText", lineText);

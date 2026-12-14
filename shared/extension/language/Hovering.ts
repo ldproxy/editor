@@ -23,8 +23,11 @@ export const updateHover: DocUpdate = async function (
   docHash,
   newAllYamlKeys
 ) {
-  yamlKeysHover = newAllYamlKeys;
   const schema = await getSchema();
+  if (document !== vscode.window.activeTextEditor?.document) {
+    return;
+  }
+  yamlKeysHover = newAllYamlKeys;
   const text = document.getText();
   if (text && schema) {
     specifiedDefs = extractDocRefs(text, schema, docUri, docHash);
