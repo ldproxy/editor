@@ -1,0 +1,12 @@
+---
+id: bar
+providerType: FEATURE
+providerSubType: SQL
+connectionInfo:
+  host: localhost
+  database: db
+types:
+  my-type:
+    sourcePath: /bar
+    type: OBJECT
+    label: [1]

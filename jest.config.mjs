@@ -10,10 +10,12 @@ const config = {
   roots: ["<rootDir>/shared/test"],
   transform: {
     "^.+\\.tsx?$": "ts-jest",
+    // @xtracfg/core ships as ESM only
+    "/node_modules/@xtracfg/core/.+\\.js$": "<rootDir>/jest.esm-to-cjs.cjs",
   },
   testMatch: ["**/?(*.)+(spec|test).[tj]s?(x)"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json", "node"],
-  transformIgnorePatterns: ["<rootDir>/node_modules/"],
+  transformIgnorePatterns: ["<rootDir>/node_modules/(?!@xtracfg/core/)"],
   coverageProvider: "v8",
   moduleNameMapper: {
     "^vscode$": "<rootDir>/__mocks__/vscode.js",
