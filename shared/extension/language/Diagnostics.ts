@@ -5,6 +5,7 @@ import { DEV } from "../utilities/constants";
 import { DocEvent, DocUpdate, Registration } from "../utilities/registration";
 import { type Transport } from "..";
 import { findLineOfYamlPath } from "../utilities/yaml";
+import { yamlPathOfCheckMessage } from "../utilities/checkMessages";
 
 let xtracfg: Xtracfg;
 
@@ -109,17 +110,9 @@ export const updateDiagnostics: DocUpdate = async function (
   const results = await requestDiagnostics(path);
 
   results.forEach((info) => {
-    const infoText = info.match(/\$.\S*/);
+    const infoWord = yamlPathOfCheckMessage(info) ?? "";
     if (DEV) {
-      console.log("infoText", info, infoText);
-    }
-    let infoWord = infoText ? infoText[0].trim() : "";
-
-    if (infoWord.startsWith("$.")) {
-      infoWord = infoWord.substring(2);
-    }
-    if (infoWord.endsWith(":")) {
-      infoWord = infoWord.slice(0, -1);
+      console.log("infoWord", info, infoWord);
     }
 
     try {

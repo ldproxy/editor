@@ -1,0 +1,13 @@
+---
+id: foo
+labell: x
+providerType: FEATURE
+providerSubType: SQL
+connectionInfo:
+  host: localhost
+  database: db
+  assumeExternalChanges: true
+types:
+  my-type:
+    sourcePath: /bar
+    type: OBJECT
