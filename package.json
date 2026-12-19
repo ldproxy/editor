@@ -65,8 +65,8 @@
     "prelaunch:web": "npm run build:ui && npm run dev:web",
     "prepackage:web": "VITE_DEV=false npm run build:ui && npm run build:web  && node vsix.mjs web",
     "package:web": "cd dist/web && vsce package -o ../vsix -t web",
-    "publish": "vsce publish --packagePath dist/vsix/ldproxy-editor-*.vsix",
-    "publish:ovsx": "ovsx publish --packagePath dist/vsix/ldproxy-editor-*.vsix",
+    "publish": "vsce publish --skip-duplicate --packagePath dist/vsix/ldproxy-editor-*.vsix",
+    "publish:ovsx": "ovsx publish --skip-duplicate --packagePath dist/vsix/ldproxy-editor-*.vsix",
     "docker": "docker build -t editor:local-dev --no-cache --progress plain --build-arg VSIX_VERSION=snapshot .",
     "test": "jest",
     "lint": "eslint ./ --ext ts"
